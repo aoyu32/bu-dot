@@ -140,7 +140,14 @@ class Logger {
     this._comm('AHK', 'Electron', type, channel, data, id)
   }
 
-  private _comm(from: string, to: string, type: MsgType, channel: string, data?: any, id?: string): void {
+  private _comm(
+    from: string,
+    to: string,
+    type: MsgType,
+    channel: string,
+    data?: any,
+    id?: string
+  ): void {
     let msg = `[${from} → ${to}]`
     if (id) msg += `--#[${id}]`
     msg += `--{${type}}--@ ${channel}`

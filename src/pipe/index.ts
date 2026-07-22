@@ -89,7 +89,7 @@ class PipeServer {
 
     // 生成唯一请求 ID，用于匹配响应
     const now = new Date()
-    const pad = (n: number) => String(n).padStart(2, '0')
+    const pad = (n: number): string => String(n).padStart(2, '0')
     const ts = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
     const id = ts + '_' + (Math.floor(Math.random() * 9000) + 1000)
     const requestMsg: Message = { type: 'req', id, channel, data }
