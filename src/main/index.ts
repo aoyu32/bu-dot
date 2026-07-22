@@ -14,16 +14,22 @@ function createWindow(): void {
     width: 900,
     height: 670,
     show: false,
+    title: '布点-BuDot',
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false
-    }
+    },
+    icon: join(__dirname, '../../resources/icon.png')
   })
 
   mainWindow.on('ready-to-show', () => {
     mainWindow?.show()
+  })
+
+  mainWindow.on('page-title-updated', (e) => {
+    e.preventDefault()
   })
 
   mainWindow.webContents.setWindowOpenHandler((details) => {

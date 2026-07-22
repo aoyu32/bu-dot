@@ -223,7 +223,7 @@ class PipeClient {
             if msg.HasOwnProp("channel") && this.handlers.Has(msg.channel) {
                 handler := this.handlers[msg.channel]
                 try {
-                    result := handler.Call(msg.HasOwnProp("data") ? msg.data : unset)
+                    result := handler.Call(msg)
                 } catch as e {
                     error := e.Message
                 }

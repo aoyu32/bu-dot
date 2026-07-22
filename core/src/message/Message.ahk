@@ -28,9 +28,9 @@ class Message {
             this.id := this._GenerateId()
     }
 
-    ; 生成简单的唯一 ID（时间戳+随机数）
+    ; 生成格式统一的 ID：YYYYMMDDHHmmss_RAND
     _GenerateId() {
-        return A_TickCount "_" Random(1000, 9999)
+        return FormatTime(, "yyyyMMddHHmmss") "_" Random(1000, 9999)
     }
 
     ; 从 JSON 对象（Map）构建 Message 实例

@@ -12,6 +12,9 @@
 import net from 'net'
 import path from 'path'
 import { Message } from './types'
+import { createLogger } from '../log/index'
+
+const pipeLog = createLogger('Pipe')
 
 class PipeServer {
   /** 命名管道完整路径，例如 \\?\pipe\ahk-pipe */
@@ -67,7 +70,7 @@ class PipeServer {
     if (!this.socket || this.socket.destroyed) return
     const msg: Message = { type: 'event', channel, data }
     const raw = JSON.stringify(msg) + '\n'
-    console.log(`[→ AHK] event  ${channel}`, JSON.stringify(data))
+    pipeLog.send('event', channel, data)
     this.socket.write(raw)
   }
 
@@ -85,7 +88,10 @@ class PipeServer {
     }
 
     // 生成唯一请求 ID，用于匹配响应
-    const id = Date.now().toString(36) + Math.random().toString(36).slice(2)
+    const now = new Date()
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const ts = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
+    const id = ts + '_' + (Math.floor(Math.random() * 9000) + 1000)
     const requestMsg: Message = { type: 'req', id, channel, data }
     const raw = JSON.stringify(requestMsg) + '\n'
 
@@ -120,7 +126,7 @@ class PipeServer {
         }
       }
 
-      console.log(`[→ AHK] req    ${channel} id=${id}`, JSON.stringify(data))
+      pipeLog.send('req', channel, data, id)
       this.socket!.on('data', onData)
       this.socket!.write(raw)
     })
@@ -135,9 +141,7 @@ class PipeServer {
     this.server = net.createServer((socket) => {
       // 新客户端连接时保存引用
       this.socket = socket
-      this.invoke('connect', '[Electron] 连接确认握手请求').then((data) => {
-        console.log('connect ==> ', data)
-      })
+      this.invoke('connect', '连接确认握手请求')
       // ----- 数据接收：粘包处理 -----
       // 由于 TCP / 命名管道是流式传输，可能一次收到多条消息或半条消息，
       // 需要缓冲拼凑出完整的行（\n 分隔）。
@@ -153,20 +157,18 @@ class PipeServer {
             const msg: Message = JSON.parse(line)
             this._processMessage(msg)
           } catch (error) {
-            console.error('Invalid JSON:', line, error)
+            pipeLog.error(`Invalid JSON [line: ${JSON.stringify(line)}] [error: ${error}]`)
           }
         }
       })
 
-      // 连接关闭
       socket.on('close', () => {
         this.socket = null
-        console.log('AHK client disconnected')
+        pipeLog.warn('AHK client disconnected')
       })
 
-      // 连接错误
       socket.on('error', (err) => {
-        console.error('Socket error:', err.message)
+        pipeLog.error(`Socket error [msg: ${err.message}]`)
         this.socket = null
       })
     })
@@ -196,8 +198,7 @@ class PipeServer {
   private async _processMessage(msg: Message): Promise<void> {
     if (!this.socket) return
 
-    const tag = `[← AHK] ${msg.type === 'event' ? 'event' : 'req   '} ${msg.channel ?? '-'}${msg.id ? ' id=' + msg.id : ''}`
-    console.log(tag, msg.data !== undefined ? JSON.stringify(msg.data) : '')
+    pipeLog.recv(msg.type, msg.channel ?? '-', msg.data, msg.id)
 
     if (msg.type === 'event') {
       const channel = msg.channel
