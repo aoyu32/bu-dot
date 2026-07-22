@@ -7,6 +7,7 @@ class Message {
     id := unset      ; 请求/响应的唯一 ID（可选）
     channel := unset ; 通道名称（可选）
     data := unset    ; 携带数据（可选）
+    error := unset   ; 错误信息 { code, message, data? }（可选）
 
     /**
      * 构造函数
@@ -15,7 +16,7 @@ class Message {
      * @param data    数据（可选）
      * @param id      请求 ID（可选，req 自动生成）
      */
-    __New(type, channel?, data?, id?) {
+    __New(type, channel?, data?, id?, error?) {
         this.type := type
         if IsSet(channel)
             this.channel := channel
@@ -23,7 +24,8 @@ class Message {
             this.data := data
         if IsSet(id)
             this.id := id
-        ; 如果是 request 且没有 id，自动生成一个
+        if IsSet(error)
+            this.error := error
         if (type = "req" && !IsSet(id))
             this.id := this._GenerateId()
     }
@@ -39,7 +41,8 @@ class Message {
         channel := jsonObj.Has("channel") ? jsonObj["channel"] : unset
         id := jsonObj.Has("id") ? jsonObj["id"] : unset
         data := jsonObj.Has("data") ? jsonObj["data"] : unset
-        return Message(type, channel?, data?, id?)
+        error := jsonObj.Has("error") ? jsonObj["error"] : unset
+        return Message(type, channel?, data?, id?, error?)
     }
 
     ; 转换为 AHK Map，用于 JSON 序列化
@@ -55,6 +58,8 @@ class Message {
             m["channel"] := this.channel
         if this.HasOwnProp("data")
             m["data"] := this.data
+        if this.HasOwnProp("error")
+            m["error"] := this.error
         return m
     }
 

@@ -1,0 +1,13 @@
+#Requires AutoHotkey v2.0
+
+class ErrorCode {
+    static NOT_FOUND := "NOT_FOUND"
+    static INVALID_PARAM := "INVALID_PARAM"
+    static PERMISSION_DENIED := "PERMISSION_DENIED"
+    static TIMEOUT := "TIMEOUT"
+    static INTERNAL := "INTERNAL"
+    static HANDLER_NOT_FOUND := "HANDLER_NOT_FOUND"
+    static CONNECTION_LOST := "CONNECTION_LOST"
+    static DUPLICATE := "DUPLICATE"
+    static VALIDATION_FAILED := "VALIDATION_FAILED"
+}

@@ -3,8 +3,12 @@ import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import PipeServer from '../pipe/index'
+import GlobalErrorHandler from '../error'
 
 process.stdout.setDefaultEncoding('utf-8')
+
+GlobalErrorHandler.register()
+
 const pipe = new PipeServer('ahk-pipe')
 
 let mainWindow: BrowserWindow | null = null

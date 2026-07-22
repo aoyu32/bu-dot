@@ -13,6 +13,7 @@ import net from 'net'
 import path from 'path'
 import { Message } from './types'
 import { createLogger } from '../log/index'
+import BusinessError from '../error/BusinessError'
 
 const pipeLog = createLogger('Pipe')
 
@@ -56,6 +57,7 @@ class PipeServer {
    * 注册请求处理器，接收 AHK 发来的 req 消息并自动回复
    * @param channel 请求通道名称
    * @param handler 处理函数，接收 data，返回结果（同步或 async 均可）
+   *   抛出 BusinessError 会返回结构化错误；其他异常会包装为 INTERNAL
    */
   handle(channel: string, handler: (data: any) => any): void {
     this.handleMap.set(channel, handler)
@@ -112,9 +114,8 @@ class PipeServer {
             if (msg.type === 'resp' && msg.id === id) {
               clearTimeout(timer)
               this.socket!.off('data', onData)
-              // 如果响应数据包含 error 字段，视为错误
-              if (msg.data && typeof msg.data === 'object' && msg.data.error) {
-                reject(new Error(msg.data.error))
+              if (msg.error) {
+                reject(BusinessError.fromJSON(msg.error))
               } else {
                 resolve(msg.data)
               }
@@ -211,33 +212,43 @@ class PipeServer {
     } else if (msg.type === 'req') {
       const channel = msg.channel
 
-      // 没有 channel 则返回错误
       if (!channel) {
         const resp: Message = {
           type: 'resp',
           id: msg.id,
           channel,
-          data: { error: 'Missing channel' }
+          error: { code: 'INVALID_PARAM', message: 'Missing channel' }
         }
         this.socket.write(JSON.stringify(resp) + '\n')
         return
       }
 
       const handler = this.handleMap.get(channel)
-      let error: string | null = null
+      let error: { code: string; message: string; data?: unknown } | null = null
       let result: any = null
 
       if (handler) {
         try {
           result = await handler(msg.data)
-        } catch (e: any) {
-          error = e.message || e.toString()
+        } catch (e: unknown) {
+          if (e instanceof BusinessError) {
+            error = e.toJSON()
+          } else {
+            const msgStr = e instanceof Error ? e.message : String(e)
+            error = { code: 'INTERNAL', message: msgStr }
+          }
         }
       } else {
-        error = `No handler for channel: ${channel}`
+        error = { code: 'HANDLER_NOT_FOUND', message: `No handler for channel: ${channel}` }
       }
 
-      const resp: Message = { type: 'resp', id: msg.id, channel, data: error ? { error } : result }
+      const resp: Message = {
+        type: 'resp',
+        id: msg.id,
+        channel,
+        data: result,
+        error: error ?? undefined
+      }
       this.socket.write(JSON.stringify(resp) + '\n')
     }
     // resp 消息由 invoke 内部通过 onData 监听处理，此处忽略

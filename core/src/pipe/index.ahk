@@ -2,6 +2,7 @@
 
 #Include ../../lib/JSON.ahk
 #Include ../message/Message.ahk
+#Include ../error/BusinessError.ahk
 
 /**
  * PipeClient - AHK 命名管道客户端
@@ -76,15 +77,14 @@ class PipeClient {
     /**
      * 向 Electron 发送请求并同步等待响应（类似 ipcRenderer.invoke）
      * 
-     * 内部通过轮询实现同步等待，因此会阻塞当前 AHK 线程，但不影响定时器读取。
+     * 内部通过轮询实现同步等待，因此会阻塞当前 AHK 线程，但不定时器读取。
      * 超时或收到错误响应会抛出异常。
      * 
      * @param channel 请求通道名
      * @param data    携带的数据，可选
      * @param timeout 超时毫秒数，默认 5000ms
      * @returns       响应的 data 字段（原样返回）
-     * @throws 超时异常 "Invoke timeout: ..."
-     * @throws 错误异常 如果响应 data 中包含 "error" 键
+     * @throws BusinessError 如果 Electron 返回结构化错误
      */
     invoke(channel, data?, timeout := 5000) {
         ; 构造 'req' 消息，Message 类会自动生成唯一 id
@@ -103,7 +103,7 @@ class PipeClient {
         if !promise.done
             throw Error("Invoke timeout: " channel)
         if promise.error
-            throw Error(promise.error)
+            throw BusinessError.FromMap(promise.error)
         return promise.result
     }
 
@@ -217,29 +217,30 @@ class PipeClient {
                     cb.Call(msg.HasOwnProp("data") ? msg.data : unset)
             }
         } else if (msg.type == "req") {
-            ; 请求消息：调用 handle() 注册的处理器并返回响应
-            error := ""
+            error := unset
             result := ""
             if msg.HasOwnProp("channel") && this.handlers.Has(msg.channel) {
                 handler := this.handlers[msg.channel]
                 try {
                     result := handler.Call(msg)
                 } catch as e {
-                    error := e.Message
+                    if e is BusinessError {
+                        error := e.ToMap()
+                    } else {
+                        error := Map("code", "INTERNAL", "message", e.Message)
+                    }
                 }
             } else {
-                error := "No handler for channel: " (msg.HasOwnProp("channel") ? msg.channel : "null")
+                error := Map("code", "HANDLER_NOT_FOUND", "message", "No handler for channel: " (msg.HasOwnProp("channel") ? msg.channel : "null"))
             }
-            respData := error ? Map("error", error) : result
-            resp := Message("resp", msg.HasOwnProp("channel") ? msg.channel : unset, respData, msg.id)
+            resp := Message("resp", msg.HasOwnProp("channel") ? msg.channel : unset, result?, msg.id, error?)
             this._writeLine(resp.ToJson())
         } else if (msg.type == "resp") {
-            ; 响应消息：交给等待的 invoke
             if msg.HasOwnProp("id") && this.pendingRequests.Has(msg.id) {
                 promise := this.pendingRequests[msg.id]
                 promise.done := true
-                if IsObject(msg.data) && msg.data.Has("error") {
-                    promise.error := msg.data["error"]
+                if msg.HasOwnProp("error") {
+                    promise.error := msg.error
                 } else {
                     promise.result := msg.data
                 }

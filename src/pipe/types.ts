@@ -3,4 +3,5 @@ export interface Message {
   id?: string
   channel?: string
   data?: any
+  error?: { code: string; message: string; data?: unknown }
 }
